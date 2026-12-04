@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" id="favicon" href="data:,">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="alternate" type="application/rss+xml" title="Incidents" href="/feed.xml">
+{{css}}
+<script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+<main class="page">
+    <header class="masthead">
+        <a id="brand" class="brand">
+            <img id="logo" class="logo" alt="" hidden>
+            <h1 id="title">{{title}}</h1>
+        </a>
+        <p id="description" class="lede">{{description}}</p>
+    </header>
+
+    <section id="summary" class="summary" data-status="pending" aria-live="polite">
+        <span class="summary-dot" aria-hidden="true"></span>
+        <div class="summary-body">
+            <strong id="summary-text" data-i18n="summary.pending">Checking systems</strong>
+            <span id="summary-meta" class="summary-meta" data-i18n="summary.loading">Loading the latest results</span>
+        </div>
+    </section>
+
+    <ol id="notices" class="entries notices"></ol>
+
+    <section id="maintenance-section" hidden>
+        <h2 class="section-title" data-i18n="section.maintenance">Scheduled maintenance</h2>
+        <ol id="maintenance" class="entries"></ol>
+    </section>
+
+    <div id="groups" class="groups"></div>
+
+    <section>
+        <h2 class="section-title" data-i18n="section.incidents">Recent incidents</h2>
+        <ol id="incidents" class="entries"></ol>
+    </section>
+
+    <section id="subscribe-section" class="subscribe" hidden>
+        <form id="subscribe" class="subscribe-form">
+            <label for="subscribe-email" data-i18n="subscribe.open">Get updates by email</label>
+            <div class="subscribe-row">
+                <input id="subscribe-email" type="email" required autocomplete="email">
+                <button type="submit" data-i18n="subscribe.submit">Subscribe</button>
+            </div>
+            <p id="subscribe-msg" class="subscribe-msg" role="status" hidden></p>
+        </form>
+    </section>
+
+    <footer class="footer">
+        <span id="updated">&nbsp;</span>
+        <span class="footer-links"><a href="/feed.xml">RSS</a><span data-i18n="footer.powered">Powered by statusfile</span></span>
+    </footer>
+</main>
+
+<div id="tip" class="tip" role="tooltip" hidden></div>
+</body>
+</html>

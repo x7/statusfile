@@ -1,0 +1,47 @@
+{
+  "name": "statusfile",
+  "version": "0.1.0",
+  "description": "Self-hosted uptime monitoring and status page. One config file, no database, no fuss.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/x7/statusfile.git"
+  },
+  "homepage": "https://github.com/x7/statusfile#readme",
+  "bugs": {
+    "url": "https://github.com/x7/statusfile/issues"
+  },
+  "type": "module",
+  "bin": {
+    "statusfile": "bin/statusfile.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "statusfile.example.yml"
+  ],
+  "scripts": {
+    "start": "node bin/statusfile.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "uptime",
+    "monitoring",
+    "status-page",
+    "self-hosted",
+    "heartbeat",
+    "alerts",
+    "statuspage",
+    "uptime-monitor",
+    "prometheus",
+    "rss"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "nodemailer": "^10.6.3",
+    "yaml": "^2.9.1"
+  }
+}

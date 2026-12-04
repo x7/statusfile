@@ -1,0 +1,4 @@
+node_modules/
+statusfile-data.json
+statusfile-data.json.*
+/statusfile.yml

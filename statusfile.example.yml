@@ -1,0 +1,114 @@
+# statusfile config. Save the file and changes apply instantly, no restart needed.
+#
+# Durations look like 30s, 5m, 2h or 7d.
+# Keep secrets out of this file with ${ENV_VAR} (or ${ENV_VAR:-fallback}).
+
+title: My Status
+description: Live status of everything we run.
+# url: https://status.example.com     # where this page lives, used for links in alerts
+
+# Defaults for every monitor. Any monitor can override them.
+interval: 60s    # how often to check
+timeout: 10s     # how long to wait for an answer
+retries: 1       # extra failed checks before something counts as down
+# remind: 1h     # repeat "still down" alerts this often
+# logo: logo.svg # your logo, next to this file or a URL
+# homepage: https://example.com
+# language: en   # en, de, es, fr, nl or pt
+# css: brand.css # your own styles on top of the built in ones
+
+# Let visitors subscribe by email. Needs "url:" above.
+# subscriptions:
+#   smtp: smtps://user%40example.com:${SMTP_PASSWORD}@smtp.example.com
+#   from: status@example.com
+
+monitors:
+  # A website. Passes on any 2xx or 3xx response.
+  - name: Website
+    url: https://example.com
+
+  # An API with stricter rules. "group" puts related monitors together on the page.
+  - name: GitHub API
+    group: APIs
+    url: https://api.github.com/zen
+    expect: 200          # status code(s): 200, [200, 204] or 2xx
+    slow: 2s             # degraded when slower than this
+    # contains: "ok"     # text that must be in the response
+    # excludes: "Error"  # text that must not be
+    # json: { status: ok, "queue.size": "< 100" }
+    # method: POST
+    # headers: { Authorization: "Bearer ${API_TOKEN}" }
+    # body: { ping: true }
+
+  # Any open port: databases, game servers, SSH, mail...
+  - name: GitHub SSH
+    group: APIs
+    tcp: github.com:22
+
+  # SSL certificate. Turns degraded when it's about to expire.
+  - name: Certificate
+    group: Infrastructure
+    ssl: example.com
+    warn: 14d
+
+  # A DNS record. Add "expect" to make sure it points where it should.
+  - name: DNS
+    group: Infrastructure
+    dns: example.com
+    record: A            # A, AAAA, CNAME, MX, NS or TXT
+    # expect: 93.184.215.14
+
+  # A machine on your network that answers ping.
+  # - name: Router
+  #   ping: 192.168.1.1
+
+  # Add "status" to any monitor to set it yourself while you deal with something:
+  #   status: degraded
+  #   message: Emails are delayed by our provider
+
+  # A cron job or script that checks in. Have it call:
+  #   curl -fsS http://localhost:3000/ping/nightly-backup
+  # or /ping/nightly-backup/fail to report a failure right away.
+  - name: Nightly backup
+    heartbeat: 24h       # expected at least this often
+    grace: 30m           # extra time before it counts as missed
+    public: false        # keep it off the status page, still get alerts
+
+# Planned work: no alerts, no hit to uptime, shown on the page ahead of time.
+maintenance:
+  # - name: Database upgrade
+  #   monitors: [APIs]               # monitor names, ids or groups
+  #   start: 2026-12-10 02:00
+  #   duration: 1h
+  # - name: Weekly restart
+  #   every: sunday 03:00
+  #   duration: 15m
+
+# Messages for your users, shown under the status banner.
+notices:
+  # - title: Some customers are seeing slow logins
+  #   message: We've found the cause and a fix is rolling out.
+  #   level: warning                 # info, warning or critical
+
+# Explain an outage to your users. Shown under that incident on the page.
+incidents:
+  # - monitor: Website
+  #   note: Our host had a network problem, fixed at 14:20.
+  #   updates:
+  #     - { status: investigating, text: We're looking into it. }
+  #     - { status: resolved, text: All fixed. }
+
+# Where to send alerts when something goes down or comes back.
+# Run "statusfile test-alert" to try them.
+alerts:
+  # - discord: ${DISCORD_WEBHOOK}
+  # - slack: https://hooks.slack.com/services/...
+  # - ntfy: my-secret-topic                 # or the full URL of your own ntfy server
+  # - telegram: { token: ${TELEGRAM_TOKEN}, chat: 123456789 }
+  # - webhook: https://example.com/hooks/statusfile
+  # - email: ops@example.com
+  #   smtp: smtps://user%40example.com:${SMTP_PASSWORD}@smtp.example.com
+  #   monitors: [APIs]                        # only alert about these
+
+# More in the README: extra pages (/internal), Prometheus metrics, an embeddable
+# widget and double checking failures from other servers.
