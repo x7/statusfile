@@ -35,7 +35,7 @@ const LOCATION_KEYS = ["name", "url", "token"];
 const INCIDENT_KEYS = ["monitor", "date", "note", "updates"];
 const UPDATE_KEYS = ["status", "text", "at"];
 const LOGO_TYPES = { ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
-const RESERVED_PATHS = ["api", "assets", "badge", "ping", "metrics"];
+const RESERVED_PATHS = ["api", "assets", "badge", "ping", "metrics", "embed", "unsubscribe"];
 
 export class ConfigError extends Error {
     constructor(file, problems) {
