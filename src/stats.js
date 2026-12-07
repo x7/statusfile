@@ -19,6 +19,7 @@ export function summarize(monitor, state, now = Date.now(), incidents = []) {
         message: state.lastCheck?.message ?? null,
         checkedAt: state.lastCheck?.at ?? null,
         ms: state.lastCheck?.ms ?? null,
+        certExpires: state.certExpires ?? null,
         uptime: {
             day: uptime(days.slice(-1)),
             month: uptime(days.slice(-30)),

@@ -344,7 +344,7 @@ Now when a check fails, statusfile asks the agents to try the same thing. If any
 
 ## Prometheus
 
-Turn on metrics with `metrics: true`, or `metrics: { token: ... }` to require `Authorization: Bearer <token>`. `/metrics` then serves `statusfile_up`, `statusfile_status`, `statusfile_response_seconds` and `statusfile_uptime_ratio` for every monitor, private ones included.
+Turn on metrics with `metrics: true`, or `metrics: { token: ... }` to require `Authorization: Bearer <token>`. `/metrics` then serves `statusfile_up`, `statusfile_status`, `statusfile_response_seconds` and `statusfile_uptime_ratio` for every monitor, private ones included. `ssl` monitors also get `statusfile_ssl_expiry_days`, the days left on the certificate (negative once it has expired), so you can alert on it from Prometheus.
 
 ## Embedding
 

@@ -116,20 +116,21 @@ export const CHECKS = {
         const { socket, ms } = await openSocket(connect, "secureConnect", monitor.timeout);
         const cert = socket.getPeerCertificate();
         const authError = socket.authorized ? null : socket.authorizationError;
+        const expires = Date.parse(cert.valid_to);
         socket.end();
 
         if(authError) {
-            return { ok: false, ms, message: describeError({ code: authError.code ?? String(authError.message ?? authError) }) };
+            return { ok: false, ms, expires: expires || null, message: describeError({ code: authError.code ?? String(authError.message ?? authError) }) };
         }
 
-        const left = new Date(cert.valid_to).getTime() - Date.now();
+        const left = expires - Date.now();
         if(left <= 0) {
-            return { ok: false, ms, message: "SSL certificate has expired" };
+            return { ok: false, ms, expires, message: "SSL certificate has expired" };
         }
 
-        const date = new Date(cert.valid_to).toISOString().slice(0, 10);
+        const date = new Date(expires).toISOString().slice(0, 10);
 
-        return { ok: true, ms, degraded: left < monitor.warn, message: `certificate expires in ${Math.floor(left / DAY)} days (${date})` };
+        return { ok: true, ms, expires, degraded: left < monitor.warn, message: `certificate expires in ${Math.floor(left / DAY)} days (${date})` };
     },
 };
 

@@ -10,6 +10,7 @@ import { bodyProblem } from "../src/checks/index.js";
 import { Subscriptions } from "../src/subscribers.js";
 import { createServer } from "../src/server.js";
 import { LANGUAGES, translator, plural } from "../src/shared/i18n.js";
+import { renderMetrics } from "../src/metrics.js";
 
 const MAIL = "subscriptions: { smtp: smtp://localhost:2525, from: status@example.com }";
 
@@ -221,4 +222,22 @@ monitors:
 
     server.close();
     fs.rmSync(dir, { recursive: true });
+});
+
+test("ssl monitors export days left on the certificate", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const config = parseConfig("monitors:\n  - { name: Cert, ssl: example.com }\n  - { name: Web, url: example.com }\n");
+    const engine = new Engine(config, new Store(null), { notify: () => {} });
+    const now = Date.now();
+
+    engine.apply(config.monitors[0], { ok: true, ms: 40, expires: now + 30 * day, message: "certificate expires in 30 days" }, now);
+    engine.apply(config.monitors[0], { ok: false, ms: null, message: "connection refused" }, now);
+
+    const text = renderMetrics(engine.summaries(now), now);
+    assert.match(text, /# TYPE statusfile_ssl_expiry_days gauge/);
+    assert.match(text, /statusfile_ssl_expiry_days\{id="cert",name="Cert",group="",type="ssl"\} 30\n/);
+    assert.doesNotMatch(text, /statusfile_ssl_expiry_days\{id="web"/);
+
+    const later = renderMetrics(engine.summaries(now + 31 * day), now + 31 * day);
+    assert.match(later, /statusfile_ssl_expiry_days\{id="cert",name="Cert",group="",type="ssl"\} -1\n/);
 });

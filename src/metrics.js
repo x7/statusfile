@@ -1,11 +1,11 @@
 const STATUSES = ["up", "degraded", "down", "maintenance", "pending"];
 const WINDOWS = [["1d", "day"], ["30d", "month"], ["90d", "quarter"]];
+const DAY = 24 * 60 * 60 * 1000;
 
-// TODO: ssl expiry in days would be handy here
-
-export function renderMetrics(entries) {
+export function renderMetrics(entries, now = Date.now()) {
     const known = entries.filter(e => ["up", "degraded", "down"].includes(e.summary.status));
     const timed = entries.filter(e => e.summary.ms !== null);
+    const certs = entries.filter(e => e.summary.certExpires !== null);
 
     const blocks = [
         ["statusfile_up", "1 when the monitor is up or degraded, 0 when it is down",
@@ -16,6 +16,8 @@ export function renderMetrics(entries) {
             timed.map(e => [labels(e.monitor), e.summary.ms / 1000])],
         ["statusfile_uptime_ratio", "Share of successful checks over the window",
             entries.flatMap(e => uptimeRows(e))],
+        ["statusfile_ssl_expiry_days", "Days until the SSL certificate expires, negative once it has",
+            certs.map(e => [labels(e.monitor), daysLeft(e.summary.certExpires, now)])],
     ];
 
     return blocks.map(([name, help, rows]) => [
@@ -29,6 +31,10 @@ function uptimeRows(entry) {
     return WINDOWS
         .filter(([, key]) => entry.summary.uptime[key] !== null)
         .map(([window, key]) => [labels(entry.monitor, { window }), entry.summary.uptime[key]]);
+}
+
+function daysLeft(expires, now) {
+    return Math.round((expires - now) / DAY * 100) / 100;
 }
 
 function labels(monitor, extra = {}) {

@@ -108,6 +108,10 @@ export class Engine {
         state.failStreak = outcome.ok ? 0 : state.failStreak + 1;
         state.lastCheck = { at: now, ok: outcome.ok, ms: outcome.ms ?? null, message: outcome.message };
 
+        if(outcome.expires) {
+            state.certExpires = outcome.expires;
+        }
+
         const status = nextStatus(monitor, state, outcome);
         if(status !== "pending") {
             this.store.record(monitor.id, now, outcome.ms, status);
