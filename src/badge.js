@@ -4,6 +4,7 @@ const COLORS = {
     up: "#2f9e5b",
     degraded: "#c98f12",
     down: "#d6453a",
+    maintenance: "#4a78c2",
     pending: "#8a867f",
 };
 
