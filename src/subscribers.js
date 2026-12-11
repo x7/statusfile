@@ -6,6 +6,7 @@ import { formatDuration, incidentTitle } from "./shared/format.js";
 const HOUR = 60 * 60 * 1000;
 const PENDING_FOR = 48 * HOUR;
 const MAX_TRIES = 5;
+const RESEND_AFTER = 10 * 60 * 1000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class Subscriptions {
@@ -46,13 +47,22 @@ export class Subscriptions {
             return { status: 200 };
         }
 
+        if(existing?.sent !== undefined && now - existing.sent < RESEND_AFTER) {
+            return { status: 200 };
+        }
+
         const sub = existing ?? { email, token: crypto.randomBytes(24).toString("hex"), confirmed: false, created: now };
         if(!existing) {
             this.list.push(sub);
-            this.engine.store.dirty = true;
         }
 
-        await this.mail(sub, "mail.confirm.subject", "mail.confirm.body", { link: this.link("subscribe/confirm", sub) });
+        const prev = sub.sent;
+        sub.sent = now;
+        this.engine.store.dirty = true;
+        await this.mail(sub, "mail.confirm.subject", "mail.confirm.body", { link: this.link("subscribe/confirm", sub) }).catch((err) => {
+            sub.sent = prev;
+            throw err;
+        });
 
         return { status: 200 };
     }

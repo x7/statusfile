@@ -155,7 +155,7 @@ async function handleSubscribe(ctx) {
     }
 
     const body = await readJson(ctx.req);
-    const ip = String(ctx.req.headers["x-forwarded-for"] ?? ctx.req.socket.remoteAddress).split(",")[0].trim();
+    const ip = String(ctx.req.headers["x-forwarded-for"] ?? ctx.req.socket.remoteAddress).split(",").pop().trim();
     const result = await ctx.engine.subscriptions.subscribe(body?.email, ip).catch((err) => {
         ctx.engine.log({ alertFailed: "subscriber email", error: err.message });
         return { status: 502, error: "couldn't send the confirmation email" };

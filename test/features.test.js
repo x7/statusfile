@@ -170,6 +170,33 @@ test("subscribing is rate limited and rejects junk", async () => {
     assert.equal((await subs.subscribe("late@example.com", "3.3.3.3")).status, 200);
 });
 
+test("one address only gets a confirmation email every ten minutes", async () => {
+    const { subs, mails } = subscriptionSetup();
+    for(let i = 0; i < 20; i++) {
+        assert.equal((await subs.subscribe("victim@example.com", `10.0.0.${i}`, 1000)).status, 200);
+    }
+
+    assert.equal(mails.length, 1);
+
+    await subs.subscribe("victim@example.com", "5.5.5.5", 1000 + 10 * 60 * 1000);
+    assert.equal(mails.length, 2);
+    assert.equal(subs.list.length, 1);
+});
+
+test("a failed confirmation email can be retried straight away", async () => {
+    const { subs, mails } = subscriptionSetup();
+    const send = subs.send;
+    subs.send = async () => {
+        throw new Error("smtp down");
+    };
+
+    await assert.rejects(subs.subscribe("ann@example.com", "6.6.6.6", 1000));
+    subs.send = send;
+    await subs.subscribe("ann@example.com", "6.6.6.6", 2000);
+
+    assert.equal(mails.length, 1);
+});
+
 test("unconfirmed subscribers expire after two days", async () => {
     const { subs } = subscriptionSetup();
     await subs.subscribe("old@example.com", "4.4.4.4", 0);
