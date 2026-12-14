@@ -305,7 +305,7 @@ function nextStatus(monitor, state, outcome) {
         return "down";
     }
 
-    return state.status;
+    return state.status === "maintenance" ? "pending" : state.status;
 }
 
 function alertKind(prev, status) {

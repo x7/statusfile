@@ -144,3 +144,13 @@ incidents:
     assert.deepEqual(notes, [["web", 1000, "First outage"], ["api", 3000, "Rolled back a bad deploy"], ["api", 1000, null]]);
     assert.equal(engine.snapshot().groups[0].monitors[0].incidents.length, 2);
 });
+
+test("a failure right after maintenance doesn't keep showing maintenance", () => {
+    const { engine, monitor, state } = setup();
+    engine.apply(monitor, UP, 1000);
+    engine.apply(monitor, { held: "maintenance", message: "upgrade" }, 2000);
+    engine.apply(monitor, DOWN, 3000);
+
+    assert.equal(state().status, "pending");
+    assert.ok(state().checks.every(check => check[2] !== undefined));
+});
