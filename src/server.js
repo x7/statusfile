@@ -10,6 +10,7 @@ import { translator } from "./shared/i18n.js";
 
 const ROOT = new URL("../", import.meta.url);
 const MAX_BODY = 64 * 1024;
+const LOCAL = "http://localhost";
 
 const ASSETS = {
     "/assets/style.css": ["public/style.css", "text/css; charset=utf-8"],
@@ -40,10 +41,8 @@ export function createServer(engine) {
     const assets = loadAssets();
     const html = fs.readFileSync(new URL("public/index.html", ROOT), "utf8");
 
-    return http.createServer((req, res) => {
-        const url = new URL(req.url, "http://localhost");
-        const ctx = { req, res, url, engine, html };
-
+    return listen((ctx) => {
+        const { res, url } = ctx;
         if(assets[url.pathname]) {
             res.writeHead(200, { "content-type": assets[url.pathname].type, "cache-control": "no-cache" });
             res.end(assets[url.pathname].body);
@@ -51,7 +50,7 @@ export function createServer(engine) {
             return;
         }
 
-        route(ctx, ROUTES);
+        route({ ...ctx, engine, html }, ROUTES);
     });
 }
 
@@ -61,7 +60,17 @@ export function createAgentServer(token) {
         [/^\/api\/probe$/, (ctx) => handleProbe(ctx, token)],
     ];
 
-    return http.createServer((req, res) => route({ req, res, url: new URL(req.url, "http://localhost") }, routes));
+    return listen(ctx => route(ctx, routes));
+}
+
+function listen(handle) {
+    return http.createServer((req, res) => {
+        if(!URL.canParse(req.url, LOCAL)) {
+            return sendJson(res, 400, { error: "bad address" });
+        }
+
+        handle({ req, res, url: new URL(req.url, LOCAL) });
+    });
 }
 
 function route(ctx, routes) {

@@ -1,5 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { parseConfig } from "../src/config.js";
 import { Store } from "../src/store.js";
 import { Engine } from "../src/engine.js";
@@ -116,3 +117,22 @@ test("rss feed lists incidents", async () => {
     assert.match(text, /<rss version="2.0">/);
     assert.match(text, /<title>Test &#60;Status&#62;<\/title>/);
 });
+
+test("a broken address gets a 400 and the server stays up", async () => {
+    for(const root of [base, agentBase]) {
+        assert.equal(await rawStatus(root, "//"), 400);
+        assert.equal((await fetch(`${root}/api/health`)).status, 200);
+    }
+});
+
+function rawStatus(root, path) {
+    return new Promise((resolve, reject) => {
+        const { hostname, port } = new URL(root);
+        const req = http.get({ hostname, port, path }, (res) => {
+            res.resume();
+            resolve(res.statusCode);
+        });
+
+        req.on("error", reject);
+    });
+}
