@@ -154,8 +154,21 @@ function serveFile(ctx, asset, missing) {
         return sendJson(ctx.res, 404, { error: missing });
     }
 
-    ctx.res.writeHead(200, { "content-type": asset.type, "cache-control": "max-age=300" });
-    fs.createReadStream(asset.file).pipe(ctx.res);
+    const stream = fs.createReadStream(asset.file);
+    stream.on("error", () => fileFailed(ctx.res, missing));
+    stream.on("open", () => {
+        ctx.res.writeHead(200, { "content-type": asset.type, "cache-control": "max-age=300" });
+        stream.pipe(ctx.res);
+    });
+}
+
+function fileFailed(res, missing) {
+    if(res.headersSent) {
+        res.destroy();
+        return;
+    }
+
+    sendJson(res, 404, { error: missing });
 }
 
 async function handleSubscribe(ctx) {
