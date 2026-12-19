@@ -25,6 +25,12 @@ test("percent never rounds up to 100", () => {
     assert.equal(formatPercent(null), "–");
 });
 
+test("percent doesn't lose a hundredth to float rounding", () => {
+    assert.equal(formatPercent(57 / 100), "57.00%");
+    assert.equal(formatPercent(43 / 125), "34.40%");
+    assert.equal(formatPercent(999 / 1000), "99.90%");
+});
+
 test("formats response times", () => {
     assert.equal(formatMs(87), "87ms");
     assert.equal(formatMs(1530), "1.5s");

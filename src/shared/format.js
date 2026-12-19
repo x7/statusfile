@@ -66,7 +66,7 @@ export function formatPercent(ratio) {
         return "100%";
     }
 
-    const pct = Math.floor(ratio * 10000) / 100;
+    const pct = Math.floor(ratio * 10000 + 1e-9) / 100;
 
     return `${pct.toFixed(2)}%`;
 }
