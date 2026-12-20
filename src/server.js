@@ -108,10 +108,10 @@ function servePage(ctx, match) {
     const description = page.description ?? config.description;
     const css = config.css ? `<link rel="stylesheet" href="${config.css.url}">` : "";
     const body = ctx.html
-        .replaceAll("{{title}}", escapeHtml(title))
-        .replaceAll("{{description}}", escapeHtml(description || `Live status for ${title}`))
-        .replaceAll("{{lang}}", config.language)
-        .replace("{{css}}", css);
+        .replaceAll("{{title}}", () => escapeHtml(title))
+        .replaceAll("{{description}}", () => escapeHtml(description || `Live status for ${title}`))
+        .replaceAll("{{lang}}", () => config.language)
+        .replace("{{css}}", () => css);
 
     ctx.res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
     ctx.res.end(body);
