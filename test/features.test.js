@@ -158,6 +158,18 @@ test("subscribers confirm, get outage emails and can leave", async () => {
     assert.equal(subs.list.length, 0);
 });
 
+test("subscribers hear a degraded monitor was degraded, not down, once it recovers", async () => {
+    const { engine, config, mails, subs } = subscriptionSetup();
+
+    await subs.subscribe("ann@example.com", "1.1.1.1");
+    subs.confirm(subs.list[0].token);
+    engine.apply(config.monitors[0], { ok: true, degraded: true, ms: 40, message: "slow" }, 1000);
+    engine.apply(config.monitors[0], { ok: true, ms: 40, message: "HTTP 200" }, 61000);
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.deepEqual(mails.slice(1).map(mail => mail.subject), ["API is degraded", "API was degraded"]);
+});
+
 test("subscribing is rate limited and rejects junk", async () => {
     const { subs } = subscriptionSetup();
 

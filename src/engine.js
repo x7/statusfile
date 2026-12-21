@@ -173,7 +173,7 @@ export class Engine {
         this.alert(monitor, kind, message, now, duration);
 
         if(monitor.public && PUBLIC_EVENTS.includes(kind)) {
-            this.subscriptions.broadcast({ kind, monitor, message, duration });
+            this.subscriptions.broadcast({ kind, prev, monitor, message, duration });
         }
     }
 

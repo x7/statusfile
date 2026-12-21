@@ -98,7 +98,7 @@ export class Subscriptions {
 
         const t = translator(this.engine.config.language);
         const resolved = event.kind === "up";
-        const subject = incidentTitle({ name: event.monitor.name, kind: resolved ? "down" : event.kind, end: resolved }, t);
+        const subject = incidentTitle({ name: event.monitor.name, kind: resolved ? (event.prev ?? "down") : event.kind, end: resolved }, t);
         const body = resolved ? t("mail.fixed", { duration: formatDuration(event.duration ?? 0) }) : event.message;
 
         for(const sub of this.list.filter(item => item.confirmed)) {
