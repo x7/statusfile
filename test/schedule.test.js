@@ -43,3 +43,30 @@ test("one-off windows disappear once they're over", () => {
     assert.ok(isActive(windowFor(item, 1500), 1500));
     assert.equal(windowFor(item, 2500), null);
 });
+
+test("repeating windows keep their local time when the clocks change", () => {
+    // New York springs forward at 02:00 on 2027-03-14 and falls back at 02:00 on 2027-11-07.
+    const spring = { every: parseEvery("sunday 01:00"), duration: 180 * MIN, timezone: "America/New_York" };
+    const springLate = Date.UTC(2027, 2, 14, 8, 30);
+
+    assert.ok(isActive(windowFor(spring, springLate), springLate));
+    assert.equal(windowFor(spring, springLate).start, Date.UTC(2027, 2, 14, 6, 0));
+
+    const fall = { every: parseEvery("sunday 00:30"), duration: 180 * MIN, timezone: "America/New_York" };
+    const fallAfter = Date.UTC(2027, 10, 7, 7, 45);
+
+    assert.ok(!isActive(windowFor(fall, fallAfter), fallAfter));
+    assert.equal(windowFor(fall, fallAfter).start, Date.UTC(2027, 10, 14, 5, 30));
+
+    const daily = { every: parseEvery("daily 00:00"), duration: 30 * MIN, timezone: "America/New_York" };
+    const beforeChange = Date.UTC(2026, 10, 1, 5, 30);
+
+    assert.equal(windowFor(daily, beforeChange).start, Date.UTC(2026, 10, 2, 5, 0));
+});
+
+test("a window the clocks repeat runs once", () => {
+    const item = { every: parseEvery("daily 01:30"), duration: 15 * MIN, timezone: "America/New_York" };
+    const secondPass = Date.UTC(2027, 10, 7, 6, 20);
+
+    assert.equal(windowFor(item, secondPass).start, Date.UTC(2027, 10, 8, 6, 30));
+});

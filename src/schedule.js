@@ -76,14 +76,33 @@ export function windowFor(item, now) {
     const { period, offset } = item.every;
     const current = (period === WEEK_MIN ? p.weekday * DAY_MIN : 0) + p.hour * 60 + p.minute;
     const since = (current - offset + period) % period;
-    const lastStart = Math.floor(now / 60000) * 60000 - since * 60000;
-    const start = lastStart + item.duration > now ? lastStart : lastStart + period * 60000;
+    let wallStart = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - since * 60000;
+    let start = wallToUtc(wallStart, item.timezone);
+
+    // When the clocks go back the wall time just passed can come round again, so step until a window is still ahead.
+    while(start + item.duration <= now) {
+        wallStart += period * 60000;
+        start = wallToUtc(wallStart, item.timezone);
+    }
 
     return { start, end: start + item.duration };
 }
 
 export function isActive(window, now) {
     return Boolean(window) && window.start <= now && now < window.end;
+}
+
+// A wall time the clocks skip lands just after the gap, one they repeat takes the first pass.
+function wallToUtc(wall, timeZone) {
+    const before = wall - offsetAt(wall - DAY_MIN * 60000, timeZone);
+    const after = wall - offsetAt(wall + DAY_MIN * 60000, timeZone);
+    const fits = ts => wall - offsetAt(ts, timeZone) === ts;
+
+    if(fits(before) && fits(after)) {
+        return Math.min(before, after);
+    }
+
+    return fits(after) ? after : before;
 }
 
 function offsetAt(ts, timeZone) {
