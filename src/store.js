@@ -27,6 +27,7 @@ export class Store {
             failStreak: 0,
             lastCheck: null,
             lastPing: null,
+            told: null,
             checks: [],
             days: {},
         };

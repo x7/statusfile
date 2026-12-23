@@ -154,3 +154,31 @@ test("a failure right after maintenance doesn't keep showing maintenance", () =>
     assert.equal(state().status, "pending");
     assert.ok(state().checks.every(check => check[2] !== undefined));
 });
+
+test("an outage fixed during maintenance still sends the recovery", () => {
+    const { engine, sent, monitor } = setup(", retries: 0");
+    engine.apply(monitor, UP, 1000);
+    engine.apply(monitor, DOWN, 2000);
+    engine.apply(monitor, { held: "maintenance", message: "upgrade" }, 32000);
+    engine.apply(monitor, UP, 62000);
+
+    assert.deepEqual(sent.map(e => e.kind), ["down", "up"]);
+    assert.equal(sent[1].duration, 60000);
+});
+
+test("clearing a status set by hand doesn't announce a recovery", () => {
+    const { engine, sent, monitor } = setup();
+    engine.apply(monitor, UP, 1000);
+    engine.apply(monitor, { held: "down", message: "Our email provider is down" }, 2000);
+    engine.apply(monitor, UP, 3000);
+
+    assert.equal(sent.length, 0);
+});
+
+test("a monitor that was down before an update still sends its recovery", () => {
+    const { engine, sent, monitor, state } = setup();
+    Object.assign(state(), { status: "down", since: 1000, told: undefined });
+    engine.apply(monitor, UP, 61000);
+
+    assert.deepEqual(sent.map(e => [e.kind, e.duration]), [["up", 60000]]);
+});

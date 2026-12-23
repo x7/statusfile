@@ -132,6 +132,7 @@ export class Engine {
         }
 
         state.remindedAt = now;
+        state.told ??= { kind: "down", at: state.since };
         this.alert(monitor, "reminder", message, now, now - state.since);
     }
 
@@ -151,6 +152,11 @@ export class Engine {
     transition(monitor, state, status, message, now, quiet = false) {
         const prev = state.status;
         const duration = now - state.since;
+        // What people were last alerted about. Data files from before this was kept only have the status to go by.
+        const told = state.told === undefined && isBad(prev) ? { kind: prev, at: state.since } : state.told ?? null;
+        const kind = quiet ? null : alertKind(told, status);
+
+        state.told = nextTold(told, status, quiet, now);
         state.status = status;
         state.since = now;
         state.remindedAt = null;
@@ -165,15 +171,15 @@ export class Engine {
 
         this.log({ monitor, status, prev, message, duration });
 
-        const kind = alertKind(prev, status);
-        if(!kind || quiet) {
+        if(!kind) {
             return;
         }
 
-        this.alert(monitor, kind, message, now, duration);
+        const lasted = kind === "up" ? now - told.at : duration;
+        this.alert(monitor, kind, message, now, lasted);
 
         if(monitor.public && PUBLIC_EVENTS.includes(kind)) {
-            this.subscriptions.broadcast({ kind, prev, monitor, message, duration });
+            this.subscriptions.broadcast({ kind, prev: told?.kind, monitor, message, duration: lasted });
         }
     }
 
@@ -308,16 +314,20 @@ function nextStatus(monitor, state, outcome) {
     return state.status === "maintenance" ? "pending" : state.status;
 }
 
-function alertKind(prev, status) {
+function alertKind(told, status) {
     if(isBad(status)) {
         return status;
     }
 
-    if(status === "up" && isBad(prev)) {
-        return "up";
+    return status === "up" && told ? "up" : null;
+}
+
+function nextTold(told, status, quiet, now) {
+    if(status === "up") {
+        return null;
     }
 
-    return null;
+    return isBad(status) && !quiet ? { kind: status, at: now } : told;
 }
 
 function nextDelay(monitor) {
