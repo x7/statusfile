@@ -15,8 +15,10 @@ export function dayKey(ts) {
 export class Store {
     constructor(file, warn = console.warn) {
         this.file = file;
+        this.warn = warn;
         this.data = file ? readData(file, warn) : emptyData();
         this.dirty = false;
+        this.saveFailed = false;
     }
 
     monitor(id) {
@@ -83,11 +85,18 @@ export class Store {
         }
 
         this.prune();
-        const tmp = `${this.file}.tmp`;
-        fs.mkdirSync(path.dirname(this.file), { recursive: true });
-        fs.writeFileSync(tmp, JSON.stringify(this.data));
-        fs.renameSync(tmp, this.file);
-        this.dirty = false;
+
+        try {
+            writeData(this.file, this.data);
+            this.dirty = false;
+            this.saveFailed = false;
+        } catch(err) {
+            if(!this.saveFailed) {
+                this.warn(`couldn't save ${this.file} (${err.message}). Still monitoring, and trying again until it works.`);
+            }
+
+            this.saveFailed = true;
+        }
     }
 
     autosave(every = 15000) {
@@ -97,6 +106,13 @@ export class Store {
 
 function emptyData() {
     return { version: 1, monitors: {}, incidents: [] };
+}
+
+function writeData(file, data) {
+    const tmp = `${file}.tmp`;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, file);
 }
 
 function readData(file, warn) {
