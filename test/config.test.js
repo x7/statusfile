@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseConfig, ConfigError } from "../src/config.js";
+import os from "node:os";
+import { loadConfig, parseConfig, ConfigError } from "../src/config.js";
 
 function problemsOf(yaml) {
     try {
@@ -201,4 +202,24 @@ test("a missing logo file is reported", () => {
     const problems = problemsOf("logo: nope.png\nmonitors:\n  - { name: A, url: example.com }\n");
 
     assert.match(problems[0], /logo should be an image URL/);
+});
+
+test("text starting with * and no quotes is reported instead of crashing", () => {
+    const unquoted = problemsOf("title: *New*\nmonitors:\n  - { name: A, url: example.com }\n");
+    const circular = problemsOf("monitors: &all\n  - { name: A, url: example.com }\n  - *all\n");
+
+    assert.match(unquoted[0], /New\*.*Put quotes around text that starts with \*/);
+    assert.match(circular[0], /Put quotes around/);
+    assert.equal(parseConfig("title: \"*New* status\"\nmonitors:\n  - { name: A, url: example.com }\n").title, "*New* status");
+});
+
+test("aliases that point at an anchor still work", () => {
+    const config = parseConfig("monitors:\n  - { name: A, url: example.com, headers: &auth { x-key: abc } }\n  - { name: B, url: example.com, headers: *auth }\n");
+
+    assert.equal(config.monitors[1].headers["x-key"], "abc");
+});
+
+test("a config file that can't be read is reported instead of crashing", () => {
+    // Reading a folder fails for every user, root included.
+    assert.throws(() => loadConfig(os.tmpdir()), err => err instanceof ConfigError && /couldn't read/.test(err.problems[0]));
 });

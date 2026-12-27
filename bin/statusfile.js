@@ -228,6 +228,11 @@ function watchConfig(file, onChange) {
                 throw err;
             }
 
+            // Fixing the permissions doesn't change the modified time, so don't skip that change.
+            if(err.cause) {
+                last = 0;
+            }
+
             printProblems(err);
             console.error(`  ${c.dim("Kept the previous config running. Fix the file and save again.")}\n`);
         }

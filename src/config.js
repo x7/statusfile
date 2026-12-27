@@ -38,9 +38,9 @@ const LOGO_TYPES = { ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "imag
 const RESERVED_PATHS = ["api", "assets", "badge", "ping", "metrics", "embed", "unsubscribe"];
 
 export class ConfigError extends Error {
-    constructor(file, problems) {
+    constructor(file, problems, options) {
         const count = problems.length === 1 ? "a problem" : `${problems.length} problems`;
-        super(`${path.basename(file)} has ${count}`);
+        super(`${path.basename(file)} has ${count}`, options);
         this.file = file;
         this.problems = problems;
     }
@@ -51,7 +51,15 @@ export function loadConfig(file) {
         throw new ConfigError(file, [`couldn't find ${file}. Run "statusfile init" to create one.`]);
     }
 
-    return parseConfig(fs.readFileSync(file, "utf8"), file);
+    return parseConfig(readText(file), file);
+}
+
+function readText(file) {
+    try {
+        return fs.readFileSync(file, "utf8");
+    } catch(err) {
+        throw new ConfigError(file, [`couldn't read the file: ${err.message}`], { cause: err });
+    }
 }
 
 export function parseConfig(text, file = "statusfile.yml") {
@@ -61,7 +69,7 @@ export function parseConfig(text, file = "statusfile.yml") {
     }
 
     const problems = [];
-    const raw = fillEnv(doc.toJS() ?? {}, problems);
+    const raw = fillEnv(toValues(doc, file), problems);
     const config = normalize(raw, path.dirname(path.resolve(file)), problems);
 
     if(problems.length) {
@@ -69,6 +77,18 @@ export function parseConfig(text, file = "statusfile.yml") {
     }
 
     return config;
+}
+
+// A value starting with * is a YAML alias, and one that points nowhere or at itself only shows up here, not in doc.errors.
+function toValues(doc, file) {
+    try {
+        const values = doc.toJS() ?? {};
+        JSON.stringify(values);
+
+        return values;
+    } catch(err) {
+        throw new ConfigError(file, [`${err.message.split("\n")[0]}. Put quotes around text that starts with *, e.g. "*text"`]);
+    }
 }
 
 function normalize(raw, baseDir, problems) {
