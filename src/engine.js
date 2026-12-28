@@ -122,6 +122,18 @@ export class Engine {
             return;
         }
 
+        const told = toldAbout(state);
+        if(isBad(status) && told?.kind !== status) {
+            // Nobody has heard about this one, because the status was set by hand before the checks took over.
+            if(outcome.ok || state.failStreak > monitor.retries) {
+                state.told = { kind: status, at: now };
+                state.remindedAt = now;
+                this.announce(monitor, status, told, outcome.message, now, now - state.since);
+            }
+
+            return;
+        }
+
         this.maybeRemind(monitor, state, outcome.message, now);
     }
 
@@ -152,8 +164,7 @@ export class Engine {
     transition(monitor, state, status, message, now, quiet = false) {
         const prev = state.status;
         const duration = now - state.since;
-        // What people were last alerted about. Data files from before this was kept only have the status to go by.
-        const told = state.told === undefined && isBad(prev) ? { kind: prev, at: state.since } : state.told ?? null;
+        const told = toldAbout(state);
         const kind = quiet ? null : alertKind(told, status);
 
         state.told = nextTold(told, status, quiet, now);
@@ -171,15 +182,16 @@ export class Engine {
 
         this.log({ monitor, status, prev, message, duration });
 
-        if(!kind) {
-            return;
+        if(kind) {
+            this.announce(monitor, kind, told, message, now, kind === "up" ? now - told.at : duration);
         }
+    }
 
-        const lasted = kind === "up" ? now - told.at : duration;
-        this.alert(monitor, kind, message, now, lasted);
+    announce(monitor, kind, told, message, now, duration) {
+        this.alert(monitor, kind, message, now, duration);
 
         if(monitor.public && PUBLIC_EVENTS.includes(kind)) {
-            this.subscriptions.broadcast({ kind, prev: told?.kind, monitor, message, duration: lasted });
+            this.subscriptions.broadcast({ kind, prev: told?.kind, monitor, message, duration });
         }
     }
 
@@ -312,6 +324,11 @@ function nextStatus(monitor, state, outcome) {
     }
 
     return state.status === "maintenance" ? "pending" : state.status;
+}
+
+// What people were last alerted about. Data files from before this was kept only have the status to go by.
+function toldAbout(state) {
+    return state.told === undefined && isBad(state.status) ? { kind: state.status, at: state.since } : state.told ?? null;
 }
 
 function alertKind(told, status) {

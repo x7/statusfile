@@ -175,6 +175,56 @@ test("clearing a status set by hand doesn't announce a recovery", () => {
     assert.equal(sent.length, 0);
 });
 
+test("clearing a down set by hand still alerts when the checks find it down", () => {
+    const { engine, sent, monitor, state } = setup(", remind: 1h");
+    const HOUR = 3600000;
+    engine.apply(monitor, UP, 1000);
+    engine.apply(monitor, { held: "down", message: "Our email provider is down" }, 2000);
+    engine.apply(monitor, DOWN, 2 * HOUR);
+
+    assert.equal(sent.length, 0);
+
+    engine.apply(monitor, DOWN, 2 * HOUR + 1000);
+    engine.apply(monitor, DOWN, 2 * HOUR + 2000);
+
+    assert.deepEqual(sent.map(e => [e.kind, e.message]), [["down", "connection refused"]]);
+    assert.equal(engine.store.incidents().length, 1);
+
+    engine.apply(monitor, DOWN, 3 * HOUR + 1000);
+    engine.apply(monitor, UP, 3 * HOUR + 61000);
+
+    assert.deepEqual(sent.map(e => e.kind), ["down", "reminder", "up"]);
+    assert.equal(state().status, "up");
+});
+
+test("clearing a degraded set by hand still alerts when the checks find it slow", () => {
+    const { engine, sent, monitor } = setup();
+    engine.apply(monitor, UP, 1000);
+    engine.apply(monitor, { held: "degraded", message: "Looking into it" }, 2000);
+    engine.apply(monitor, { ...UP, ms: 1500 }, 3000);
+    engine.apply(monitor, { ...UP, ms: 1500 }, 4000);
+
+    assert.deepEqual(sent.map(e => e.kind), ["degraded"]);
+});
+
+test("a down set by hand over a degraded alert still alerts once checks find it down", () => {
+    const { engine, sent, monitor } = setup(", retries: 0");
+    engine.apply(monitor, { ...UP, ms: 1500 }, 1000);
+    engine.apply(monitor, { held: "down", message: "Broken" }, 2000);
+    engine.apply(monitor, DOWN, 3000);
+    engine.apply(monitor, DOWN, 4000);
+
+    assert.deepEqual(sent.map(e => e.kind), ["degraded", "down"]);
+});
+
+test("a monitor that was down before an update isn't announced twice", () => {
+    const { engine, sent, monitor, state } = setup(", retries: 0");
+    Object.assign(state(), { status: "down", since: 1000, told: undefined });
+    engine.apply(monitor, DOWN, 61000);
+
+    assert.equal(sent.length, 0);
+});
+
 test("a monitor that was down before an update still sends its recovery", () => {
     const { engine, sent, monitor, state } = setup();
     Object.assign(state(), { status: "down", since: 1000, told: undefined });
