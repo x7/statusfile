@@ -48,6 +48,23 @@ test("json rules check fields and comparisons", () => {
     assert.equal(bodyProblem("<html>", monitor), "response isn't valid JSON");
 });
 
+test("number rules fail when the field is empty or isn't a number", () => {
+    for(const rule of ["< 500", "<= 500", "> -1", ">= 0"]) {
+        const monitor = monitorOf(`json: { waiting: "${rule}" }`);
+
+        for(const waiting of [null, "", " ", false, true, [], [5], {}, "many"]) {
+            assert.equal(bodyProblem(JSON.stringify({ waiting }), monitor), `waiting is ${JSON.stringify(waiting)}, expected ${rule}`);
+        }
+
+        for(const waiting of [0, 12, 1.5, "0", "12"]) {
+            assert.equal(bodyProblem(JSON.stringify({ waiting }), monitor), null);
+        }
+    }
+
+    assert.equal(bodyProblem(JSON.stringify({ error: null }), monitorOf(`json: { error: null }`)), null);
+    assert.equal(bodyProblem(JSON.stringify({ error: null }), monitorOf(`json: { error: "!= timeout" }`)), null);
+});
+
 test("contains and excludes accept one word or a list", () => {
     const monitor = monitorOf(`contains: [Welcome, Shop], excludes: Error`);
 

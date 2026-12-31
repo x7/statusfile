@@ -14,10 +14,10 @@ const PING_ARGS = {
 };
 
 const COMPARE = {
-    ">=": (a, b) => Number(a) >= Number(b),
-    "<=": (a, b) => Number(a) <= Number(b),
-    ">": (a, b) => Number(a) > Number(b),
-    "<": (a, b) => Number(a) < Number(b),
+    ">=": (a, b) => toNumber(a) >= Number(b),
+    "<=": (a, b) => toNumber(a) <= Number(b),
+    ">": (a, b) => toNumber(a) > Number(b),
+    "<": (a, b) => toNumber(a) < Number(b),
     "!=": (a, b) => String(a) !== b,
 };
 
@@ -173,6 +173,13 @@ function matchesRule(actual, expected) {
     }
 
     return actual !== undefined && COMPARE[match[1]](actual, match[2]);
+}
+
+// Number() turns null, "", false and [] into 0, which would let an empty field pass a rule like "< 500"
+function toNumber(value) {
+    const numeric = typeof value === "number" || (typeof value === "string" && value.trim() !== "");
+
+    return numeric ? Number(value) : NaN;
 }
 
 function runPing(args, timeout) {

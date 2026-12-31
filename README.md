@@ -153,7 +153,7 @@ The key you use decides what gets checked.
       queue.waiting: "< 500"
 ```
 
-When a field doesn't match, the monitor goes down with a message like `queue.waiting is 812, expected < 500`.
+When a field doesn't match, the monitor goes down with a message like `queue.waiting is 812, expected < 500`. Rules with `>`, `<`, `>=` or `<=` need a number, so an empty field (`null`) counts as down too.
 
 ### Page settings
 
