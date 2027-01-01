@@ -63,3 +63,52 @@ test("reminder messages say how long it's been down", async () => {
     assert.equal(hooks[0].body.title, "API is still down");
     assert.equal(hooks[0].body.text, "Down for 1h 30m so far. HTTP 503");
 });
+
+test("a very long error still fits in a chat message", async () => {
+    const message = `error is {"stack":"${"x".repeat(6000)}"}, expected null`;
+    const config = parseConfig(`
+url: https://status.example.com
+monitors:
+  - { name: API, url: example.com }
+alerts:
+  - discord: ${base}/discord
+  - slack: ${base}/slack
+  - ntfy: ${base}/topic
+  - telegram: { token: "1:a", chat: 1 }
+  - webhook: ${base}/webhook
+`);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => realFetch(String(url).replace("https://api.telegram.org", base), options);
+    hooks = [];
+
+    try {
+        const results = await sendAlerts(config, { kind: "down", monitor: { id: "api", name: "API" }, message, at: 0 });
+        assert.deepEqual(results.map(r => r.error), [null, null, null, null, null]);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+
+    const bodyOf = test => hooks.find(h => test(h)).body;
+    const discord = bodyOf(h => h.path === "/discord").embeds[0].description;
+    const telegram = bodyOf(h => h.path.endsWith("/sendMessage")).text;
+
+    assert.equal(discord.length, 1000);
+    assert.match(discord, /^error is \{"stack":"x+…$/);
+    assert.match(telegram, /^API is down\nerror is .*…\nhttps:\/\/status\.example\.com$/);
+
+    for(const text of [telegram, bodyOf(h => h.path === "/slack").text, bodyOf(h => h.body.topic).message]) {
+        assert.ok(text.length < 1100, `${text.length} characters`);
+    }
+
+    assert.equal(bodyOf(h => h.path === "/webhook").text, message);
+});
+
+test("cutting a long error never leaves half an emoji", async () => {
+    const config = parseConfig(`monitors:\n  - { name: API, url: example.com }\nalerts:\n  - discord: ${base}/d\n`);
+
+    for(const pad of ["", "x"]) {
+        hooks = [];
+        await sendAlerts(config, { kind: "down", monitor: { id: "api", name: "API" }, message: pad + "🔥".repeat(3000), at: 0 });
+        assert.match(hooks[0].body.embeds[0].description, /^x?(🔥)+…$/u);
+    }
+});

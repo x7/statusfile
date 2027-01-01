@@ -5,6 +5,7 @@ import { formatDuration } from "./shared/format.js";
 const COLORS = { down: 0xdc4a3d, reminder: 0xdc4a3d, degraded: 0xd9a01f, up: 0x2f9e5b, test: 0x77736d };
 const NTFY_TAGS = { down: "red_circle", reminder: "red_circle", degraded: "yellow_circle", up: "green_circle", test: "white_circle" };
 const URGENT = ["down", "reminder"];
+const MAX_CHAT_TEXT = 1000;
 
 const transports = new Map();
 
@@ -13,7 +14,7 @@ const SENDERS = {
         username: "statusfile",
         embeds: [{
             title: msg.title,
-            description: msg.text,
+            description: clip(msg.text),
             url: msg.link,
             color: COLORS[event.kind],
             timestamp: new Date(event.at).toISOString(),
@@ -21,19 +22,19 @@ const SENDERS = {
     }),
 
     slack: (alert, msg) => postJson(alert.url, {
-        text: `*${msg.title}*\n${msg.text}${msg.link ? `\n<${msg.link}|Open status page>` : ""}`,
+        text: `*${msg.title}*\n${clip(msg.text)}${msg.link ? `\n<${msg.link}|Open status page>` : ""}`,
     }),
 
     telegram: (alert, msg) => postJson(`https://api.telegram.org/bot${alert.token}/sendMessage`, {
         chat_id: alert.chat,
-        text: [msg.title, msg.text, msg.link].filter(Boolean).join("\n"),
+        text: [msg.title, clip(msg.text), msg.link].filter(Boolean).join("\n"),
         disable_web_page_preview: true,
     }),
 
     ntfy: (alert, msg, event) => postJson(alert.server, {
         topic: alert.topic,
         title: msg.title,
-        message: msg.text,
+        message: clip(msg.text),
         tags: [NTFY_TAGS[event.kind]],
         priority: URGENT.includes(event.kind) ? 4 : 3,
         click: msg.link,
@@ -80,6 +81,16 @@ export async function sendAlerts(config, event, log = () => {}) {
     }
 
     return out;
+}
+
+// Discord and Telegram refuse a message over 4096 characters, and a failed check can quote a whole JSON error from the response
+function clip(text) {
+    if(text.length <= MAX_CHAT_TEXT) {
+        return text;
+    }
+
+    // Don't leave half an emoji at the cut
+    return `${text.slice(0, MAX_CHAT_TEXT - 1).replace(/[\ud800-\udbff]$/, "")}…`;
 }
 
 function wants(alert, event) {
