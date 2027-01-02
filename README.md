@@ -177,6 +177,8 @@ When a field doesn't match, the monitor goes down with a message like `queue.wai
 
 statusfile sends a message when something goes down, gets degraded or recovers. Never one per failed check. Chat channels get the first 1000 characters of a very long error.
 
+If a channel can't be reached or is busy, statusfile keeps trying for 10 minutes.
+
 ```yaml
 alerts:
   - discord: https://discord.com/api/webhooks/...

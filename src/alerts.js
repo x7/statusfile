@@ -6,8 +6,11 @@ const COLORS = { down: 0xdc4a3d, reminder: 0xdc4a3d, degraded: 0xd9a01f, up: 0x2
 const NTFY_TAGS = { down: "red_circle", reminder: "red_circle", degraded: "yellow_circle", up: "green_circle", test: "white_circle" };
 const URGENT = ["down", "reminder"];
 const MAX_CHAT_TEXT = 1000;
+const RETRY_AFTER = [5000, 15000, 30000, 60000];
+const GIVE_UP_AFTER = 10 * 60 * 1000;
 
 const transports = new Map();
+const queues = new Map();
 
 const SENDERS = {
     discord: (alert, msg, event) => postJson(alert.url, {
@@ -70,10 +73,15 @@ export function describeEvent(event) {
     return { title: titles[event.kind], text: texts[event.kind] };
 }
 
-export async function sendAlerts(config, event, log = () => {}) {
+export async function sendAlerts(config, event, log = () => {}, waits = RETRY_AFTER) {
     const msg = { ...describeEvent(event), link: config.url ?? undefined };
     const targets = config.alerts.filter(alert => wants(alert, event));
-    const results = await Promise.allSettled(targets.map(alert => SENDERS[alert.type](alert, msg, event)));
+    const deadline = Date.now() + GIVE_UP_AFTER;
+    const results = await Promise.allSettled(targets.map((alert) => {
+        const send = () => SENDERS[alert.type](alert, msg, event);
+
+        return event.kind === "test" ? send() : inOrder(alert, event, () => sendWithRetries(alert, send, log, waits, deadline));
+    }));
     const out = results.map((result, idx) => ({ alert: targets[idx], ok: result.status === "fulfilled", error: result.reason?.message ?? null }));
 
     for(const item of out.filter(r => !r.ok)) {
@@ -81,6 +89,46 @@ export async function sendAlerts(config, event, log = () => {}) {
     }
 
     return out;
+}
+
+// An alert that's being retried shouldn't arrive after the next one about the same monitor
+function inOrder(alert, event, send) {
+    const key = JSON.stringify([event.monitor.id, alert]);
+    const turn = (queues.get(key) ?? Promise.resolve()).catch(() => {}).then(send);
+    const done = () => queues.get(key) === turn && queues.delete(key);
+
+    queues.set(key, turn);
+    turn.then(done, done);
+
+    return turn;
+}
+
+async function sendWithRetries(alert, send, log, waits, deadline) {
+    for(let tries = 0; ; tries++) {
+        try {
+            return await send();
+        } catch(err) {
+            const wait = err.retryAfter ?? waits[Math.min(tries, waits.length - 1)];
+            if(!canRetry(err) || Date.now() + wait > deadline) {
+                throw err;
+            }
+
+            if(tries === 0) {
+                log({ alertFailed: alert.type, error: `${err.message} (trying again)` });
+            }
+
+            await new Promise(resolve => setTimeout(resolve, wait));
+        }
+    }
+}
+
+// Trying again won't help when the address, login or message itself is refused
+function canRetry(err) {
+    if(err.status) {
+        return err.status === 429 || err.status >= 500;
+    }
+
+    return err.code !== "EAUTH" && !(err.responseCode >= 500);
 }
 
 // Discord and Telegram refuse a message over 4096 characters, and a failed check can quote a whole JSON error from the response
@@ -115,6 +163,10 @@ async function postJson(url, body, headers = {}) {
 
     if(!res.ok) {
         const detail = (await res.text()).slice(0, 200).trim();
-        throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ""}`);
+        const seconds = Number(res.headers.get("retry-after"));
+        throw Object.assign(new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ""}`), {
+            status: res.status,
+            retryAfter: seconds > 0 ? seconds * 1000 : undefined,
+        });
     }
 }
